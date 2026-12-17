@@ -1,0 +1,10 @@
+# Keep the build context small and free of local files.
+.git
+.github
+helm
+node_modules
+dist
+*.local
+*.log
+Dockerfile
+.dockerignore

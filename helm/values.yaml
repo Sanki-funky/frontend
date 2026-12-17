@@ -1,0 +1,25 @@
+# Defaults for the frontend, safe for a local kind cluster.
+# dev and prod override these with platform/deploy/environments/<env>/frontend.yaml,
+# and CI sets image.repository and image.tag (the commit SHA).
+
+nameOverride: ""
+fullnameOverride: ""          # empty → the Service is called "frontend", which the gateway routes to
+
+image:
+  repository: frontend        # CI: <region>-docker.pkg.dev/<project>/sank/frontend
+  tag: dev                    # CI: the commit SHA
+  pullPolicy: IfNotPresent
+
+replicas: 1
+port: 8080                    # nginx-unprivileged listens here (nginx/default.conf)
+
+service:
+  type: ClusterIP             # only the gateway is public
+
+# Must be longer than preStopSleepSeconds plus the time nginx needs to finish requests.
+terminationGracePeriodSeconds: 30
+# Gives Kubernetes time to take the pod out of the Service before nginx stops.
+preStopSleepSeconds: 5
+
+# dev/prod set requests and limits.
+resources: {}
