@@ -3,7 +3,7 @@
 # result is plain HTML, JS and CSS that runs anywhere.
 # Images come from mirror.gcr.io, Google's copy of Docker Hub, because Docker Hub
 # limits anonymous downloads and CI runners hit that limit.
-FROM --platform=$BUILDPLATFORM mirror.gcr.io/oven/bun:1.3-alpine AS build
+FROM --platform=$BUILDPLATFORM mirror.gcr.io/oven/bun:1.4-alpine AS build
 
 WORKDIR /src
 
