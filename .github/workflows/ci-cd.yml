@@ -43,11 +43,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - name: Check out platform (environment values)
-        uses: actions/checkout@v7
-        with:
-          repository: Sanki-funky/platform
-          path: .platform
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json # the packageManager field
@@ -56,6 +51,12 @@ jobs:
         run: bun run check
       - name: Build
         run: bun run build
+      # Only now: Prettier would otherwise check platform's files too.
+      - name: Check out platform (environment values)
+        uses: actions/checkout@v7
+        with:
+          repository: Sanki-funky/platform
+          path: .platform
       - uses: azure/setup-helm@v5 # only installs helm; nothing Azure-specific
         with:
           version: ${{ env.HELM_VERSION }}
