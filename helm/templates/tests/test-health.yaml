@@ -1,0 +1,30 @@
+{{/*
+Smoke test, run by `helm test`. It loads the app's index.html through the
+Service, so it checks DNS, the Service, a ready pod and the built files together.
+*/}}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "frontend.fullname" . }}-test-health
+  labels:
+    {{- include "frontend.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  containers:
+    - name: curl
+      image: curlimages/curl:8.11.1
+      command: ["sh", "-c"]
+      args:
+        - >-
+          curl --fail --silent --show-error --retry 5 --retry-all-errors
+          http://{{ include "frontend.fullname" . }}:{{ .Values.port }}/ | grep -q '<div id="root">'
+      securityContext:
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+        runAsUser: 100   # curl_user in the curl image
+        capabilities:
+          drop: ["ALL"]

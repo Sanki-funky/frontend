@@ -28,9 +28,12 @@ services don't send CORS headers:
 | `/api/sales`     | sales-service     | 8082 |
 | `/api/inventory` | inventory-service | 8083 |
 
+In the cluster, the gateway (Kong) does the same job: it serves the app at `/` and sends
+`/api/<service>/...` to the service, without the prefix. So the code calls the same paths everywhere.
+
 Until login with Keycloak works, every request sends a fixed tenant as the `X-Tenant-ID` header.
-The tenant and location come from `.env.development`. To change them on your machine, copy
-`.env.example` to `.env.local`.
+The tenant and location come from `.env.development`, and from `.env.production` for the image. To
+change them on your machine, copy `.env.example` to `.env.local`.
 
 ## Structure
 
@@ -60,3 +63,47 @@ bun run check        # typecheck, lint, format check and tests: run before a PR
 bun run test         # unit tests (Vitest); plain `bun test` runs Bun's own runner instead
 bun run format       # format with Prettier, sorting Tailwind classes
 ```
+
+## Docker
+
+The image builds the app with Bun and serves `dist/` with nginx, as an unprivileged user on port
+8080 ([nginx/default.conf](nginx/default.conf)). Vite reads `.env.production` during the build, so
+those settings are baked into the image.
+
+```bash
+docker build -t frontend .
+docker run --rm -p 8080:8080 frontend   # http://localhost:8080; API calls need the gateway
+```
+
+## Kubernetes
+
+The Helm chart is in [helm/](helm/). Its defaults suit a local kind cluster; dev and prod values are in
+`platform/deploy/environments/<env>/frontend.yaml`. The Service is called `frontend`, and the
+gateway routes `/` to it.
+
+```bash
+docker build -t frontend:dev .
+kind load docker-image frontend:dev --name sank
+helm upgrade --install frontend helm -n dev --create-namespace --wait
+helm test frontend -n dev --logs
+```
+
+## CI/CD
+
+[.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml) runs on every pull request, on every push
+to `main` (a merged PR) and when started by hand. The whole plan is in `platform/docs/deployment.md`.
+
+- **test:** `bun run check` (typecheck, lint, format check, unit tests) and `bun run build`. It also
+  lints and renders the Helm chart with its defaults and with the dev and prod values from the
+  platform repo.
+- **build:** builds the Docker image. On a PR the image is thrown away. On `main` it's pushed to
+  Artifact Registry as `frontend:<commit SHA>`.
+- **deploy-dev** (only on `main`): installs that image into namespace `dev` on GKE with
+  `helm upgrade --install`, then runs `helm test`.
+- **deploy-prod** (only when started by hand): **Actions → this workflow → Run workflow** on `main`.
+  It deploys an image that's already in the registry to namespace `prod`. Leave `image_tag` empty to
+  deploy the current commit, or give an older full commit SHA to roll back. The job waits until the
+  other teammate approves it in the `prod` environment.
+
+Dependabot ([.github/dependabot.yml](.github/dependabot.yml)) opens weekly PRs that update the
+actions, packages and Docker base images.
